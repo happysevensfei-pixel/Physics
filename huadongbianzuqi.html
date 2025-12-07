@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>滑动变阻器电路模拟</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #1e1e2e, #2d2d44);
+            color: #fff;
+            overflow: hidden;
+        }
+
+        #canvas-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        .control-panel {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            z-index: 100;
+            cursor: move;
+            display: none;
+            min-width: 300px;
+        }
+
+        .control-panel h3 {
+            margin-bottom: 20px;
+            text-align: center;
+            font-size: 20px;
+            color: #fff;
+        }
+
+        .slider-container {
+            margin: 20px 0;
+        }
+
+        .slider-container label {
+            display: block;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+
+        .slider {
+            width: 100%;
+            height: 5px;
+            border-radius: 5px;
+            background: #333;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #4CAF50;
+            cursor: pointer;
+        }
+
+        .slider::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #4CAF50;
+            cursor: pointer;
+        }
+
+        .value-display {
+            text-align: center;
+            margin-top: 10px;
+            font-size: 18px;
+            color: #4CAF50;
+        }
+
+        .step-panel {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            z-index: 100;
+            cursor: move;
+            display: none;
+            min-width: 400px;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+
+        .step-item {
+            padding: 15px;
+            margin: 10px 0;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .step-item:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateX(5px);
+        }
+
+        .step-item.active {
+            background: rgba(76, 175, 80, 0.3);
+            border-left: 4px solid #4CAF50;
+        }
+
+        .info-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(10px);
+            border-radius: 10px;
+            padding: 20px;
+            max-width: 300px;
+            display: none;
+        }
+
+        .info-panel h4 {
+            margin-bottom: 10px;
+            color: #4CAF50;
+        }
+
+        .info-panel p {
+            font-size: 14px;
+            line-height: 1.6;
+            color: #ddd;
+        }
+
+        .button-container {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 20px;
+            z-index: 50;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 25px;
+            color: #fff;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 16px;
+            backdrop-filter: blur(5px);
+        }
+
+        .btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-2px);
+        }
+
+        .watermark {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            color: rgba(255, 255, 255, 0.3);
+            font-size: 14px;
+            z-index: 10;
+        }
+
+        #typewriter {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.8);
+            padding: 20px;
+            border-radius: 10px;
+            max-width: 600px;
+            display: none;
+            z-index: 200;
+        }
+
+        #typewriter-text {
+            font-size: 18px;
+            line-height: 1.8;
+            color: #fff;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="canvas-container">
+        <canvas id="circuitCanvas"></canvas>
+    </div>
+
+    <div class="control-panel" id="controlPanel">
+        <h3>电路参数设置</h3>
+        <div class="slider-container">
+            <label>滑动变阻器阻值 (Ω)</label>
+            <input type="range" class="slider" id="resistorSlider" min="0" max="100" value="50">
+            <div class="value-display" id="resistorValue">50 Ω</div>
+        </div>
+        <div class="slider-container">
+            <label>电源电压 (V)</label>
+            <input type="range" class="slider" id="voltageSlider" min="1" max="12" value="6">
+            <div class="value-display" id="voltageValue">6 V</div>
+        </div>
+    </div>
+
+    <div class="step-panel" id="stepPanel">
+        <h3>学习步骤</h3>
+        <div class="step-item" data-step="1">第一步：认识电路组成</div>
+        <div class="step-item" data-step="2">第二步：理解欧姆定律</div>
+        <div class="step-item" data-step="3">第三步：观察滑动变阻器作用</div>
+        <div class="step-item" data-step="4">第四步：分析小灯泡亮度变化</div>
+        <div class="step-item" data-step="5">第五步：总结规律</div>
+    </div>
+
+    <div class="info-panel" id="infoPanel">
+        <h4>实时数据</h4>
+        <p>电流: <span id="currentDisplay">0.06 A</span></p>
+        <p>功率: <span id="powerDisplay">0.36 W</span></p>
+        <p>灯泡状态: <span id="bulbStatus">正常发光</span></p>
+    </div>
+
+    <div id="typewriter">
+        <div id="typewriter-text"></div>
+    </div>
+
+    <div class="button-container">
+        <button class="btn" onclick="toggleFullscreen()">全屏</button>
+        <button class="btn" onclick="togglePause()">暂停</button>
+        <button class="btn" onclick="resetCircuit()">重置</button>
+        <button class="btn" onclick="toggleControlPanel()">参数设置</button>
+        <button class="btn" onclick="toggleStepPanel()">步骤学习</button>
+    </div>
+
+    <div class="watermark">造物主 4.0 plus</div>
+
+    <script>
+        const canvas = document.getElementById('circuitCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let isPaused = false;
+        let resistorValue = 50;
+        let voltageValue = 6;
+        let bulbBrightness = 0.5;
+
+        // 设置画布大小
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        // 电路元件位置
+        const circuit = {
+            battery: { x: 100, y: 300, width: 60, height: 40 },
+            resistor: { x: 300, y: 250, width: 150, height: 20 },
+            slider: { x: 300, y: 270, width: 30, height: 10 },
+            bulb: { x: 550, y: 280, radius: 30 },
+            wires: []
+        };
+
+        // 绘制电池
+        function drawBattery() {
+            ctx.fillStyle = '#333';
+            ctx.fillRect(circuit.battery.x, circuit.battery.y, circuit.battery.width, circuit.battery.height);
+
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(circuit.battery.x + 20, circuit.battery.y + 10);
+            ctx.lineTo(circuit.battery.x + 20, circuit.battery.y + 30);
+            ctx.moveTo(circuit.battery.x + 40, circuit.battery.y + 15);
+            ctx.lineTo(circuit.battery.x + 40, circuit.battery.y + 25);
+            ctx.stroke();
+
+            ctx.fillStyle = '#fff';
+            ctx.font = '14px Arial';
+            ctx.fillText(`${voltageValue}V`, circuit.battery.x + 70, circuit.battery.y + 25);
+        }
+
+        // 绘制滑动变阻器
+        function drawResistor() {
+            // 电阻体
+            ctx.fillStyle = '#8B4513';
+            ctx.fillRect(circuit.resistor.x, circuit.resistor.y, circuit.resistor.width, circuit.resistor.height);
+
+            // 电阻丝纹理
+            ctx.strokeStyle = '#654321';
+            ctx.lineWidth = 1;
+            for (let i = 0; i < 10; i++) {
+                ctx.beginPath();
+                ctx.moveTo(circuit.resistor.x + i * 15, circuit.resistor.y);
+                ctx.lineTo(circuit.resistor.x + i * 15 + 5, circuit.resistor.y + 20);
+                ctx.stroke();
+            }
+
+            // 滑动触头
+            const sliderPos = circuit.resistor.x + (resistorValue / 100) * circuit.resistor.width;
+            circuit.slider.x = sliderPos - circuit.slider.width / 2;
+            ctx.fillStyle = '#4CAF50';
+            ctx.fillRect(circuit.slider.x, circuit.slider.y, circuit.slider.width, circuit.slider.height);
+
+            // 阻值显示
+            ctx.fillStyle = '#fff';
+            ctx.font = '14px Arial';
+            ctx.fillText(`${resistorValue}Ω`, circuit.resistor.x + circuit.resistor.width / 2 - 15, circuit.resistor.y - 10);
+        }
+
+        // 绘制小灯泡
+        function drawBulb() {
+            // 灯泡玻璃罩
+            const gradient = ctx.createRadialGradient(
+                circuit.bulb.x, circuit.bulb.y, 0,
+                circuit.bulb.x, circuit.bulb.y, circuit.bulb.radius
+            );
+            gradient.addColorStop(0, `rgba(255, 255, ${200 - bulbBrightness * 100}, ${bulbBrightness})`);
+            gradient.addColorStop(1, `rgba(255, 255, 0, ${bulbBrightness * 0.5})`);
+
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(circuit.bulb.x, circuit.bulb.y, circuit.bulb.radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 灯丝
+            ctx.strokeStyle = '#FF4500';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(circuit.bulb.x - 15, circuit.bulb.y - 10);
+            ctx.lineTo(circuit.bulb.x + 15, circuit.bulb.y + 10);
+            ctx.moveTo(circuit.bulb.x - 15, circuit.bulb.y + 10);
+            ctx.lineTo(circuit.bulb.x + 15, circuit.bulb.y - 10);
+            ctx.stroke();
+
+            // 底座
+            ctx.fillStyle = '#666';
+            ctx.fillRect(circuit.bulb.x - 10, circuit.bulb.y + circuit.bulb.radius, 20, 10);
+        }
+
+        // 绘制导线
+        function drawWires() {
+            ctx.strokeStyle = '#FFD700';
+            ctx.lineWidth = 3;
+
+            // 电池到变阻器
+            ctx.beginPath();
+            ctx.moveTo(circuit.battery.x + circuit.battery.width, circuit.battery.y + 20);
+            ctx.lineTo(circuit.resistor.x, circuit.resistor.y + 10);
+            ctx.stroke();
+
+            // 变阻器到灯泡
+            ctx.beginPath();
+            ctx.moveTo(circuit.resistor.x + circuit.resistor.width, circuit.resistor.y + 10);
+            ctx.lineTo(circuit.bulb.x - circuit.bulb.radius, circuit.bulb.y);
+            ctx.stroke();
+
+            // 灯泡到电池
+            ctx.beginPath();
+            ctx.moveTo(circuit.bulb.x + circuit.bulb.radius, circuit.bulb.y);
+            ctx.lineTo(circuit.battery.x, circuit.battery.y + 20);
+            ctx.stroke();
+
+            // 电流方向箭头
+            const arrowX = (circuit.battery.x + circuit.battery.width + circuit.resistor.x) / 2;
+            const arrowY = circuit.battery.y - 30;
+            ctx.fillStyle = '#00BFFF';
+            ctx.beginPath();
+            ctx.moveTo(arrowX - 10, arrowY);
+            ctx.lineTo(arrowX + 10, arrowY);
+            ctx.lineTo(arrowX, arrowY - 10);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // 计算电路参数
+        function calculateCircuit() {
+            const R_total = 100 + resistorValue; // 总电阻 = 固定电阻 + 变阻器
+            const I = voltageValue / R_total; // 电流 I = V/R
+            const P = I * I * 100; // 灯泡功率 P = I²R
+
+            bulbBrightness = Math.min(P / 0.5, 1); // 亮度与功率成正比
+
+            // 更新显示
+            document.getElementById('currentDisplay').textContent = I.toFixed(3) + ' A';
+            document.getElementById('powerDisplay').textContent = P.toFixed(2) + ' W';
+
+            if (P < 0.1) {
+                document.getElementById('bulbStatus').textContent = '几乎不亮';
+            } else if (P < 0.3) {
+                document.getElementById('bulbStatus').textContent = '微亮';
+            } else if (P < 0.6) {
+                document.getElementById('bulbStatus').textContent = '正常发光';
+            } else {
+                document.getElementById('bulbStatus').textContent = '很亮';
+            }
+        }
+
+        // 主绘制函数
+        function draw() {
+            if (isPaused) return;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 绘制背景网格
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+            ctx.lineWidth = 1;
+            for (let i = 0; i < canvas.width; i += 50) {
+                ctx.beginPath();
+                ctx.moveTo(i, 0);
+                ctx.lineTo(i, canvas.height);
+                ctx.stroke();
+            }
+            for (let i = 0; i < canvas.height; i += 50) {
+                ctx.beginPath();
+                ctx.moveTo(0, i);
+                ctx.lineTo(canvas.width, i);
+                ctx.stroke();
+            }
+
+            drawBattery();
+            drawResistor();
+            drawBulb();
+            drawWires();
+
+            calculateCircuit();
+
+            requestAnimationFrame(draw);
+        }
+
+        // 事件监听器
+        document.getElementById('resistorSlider').addEventListener('input', (e) => {
+            resistorValue = parseInt(e.target.value);
+            document.getElementById('resistorValue').textContent = resistorValue + ' Ω';
+        });
+
+        document.getElementById('voltageSlider').addEventListener('input', (e) => {
+            voltageValue = parseInt(e.target.value);
+            document.getElementById('voltageValue').textContent = voltageValue + ' V';
+        });
+
+        // 控制面板拖动
+        let isDragging = false;
+        let dragTarget = null;
+        let dragOffset = { x: 0, y: 0 };
+
+        function makeDraggable(element) {
+            element.addEventListener('mousedown', (e) => {
+                if (e.target === element || e.target.parentElement === element) {
+                    isDragging = true;
+                    dragTarget = element;
+                    const rect = element.getBoundingClientRect();
+                    dragOffset.x = e.clientX - rect.left;
+                    dragOffset.y = e.clientY - rect.top;
+                }
+            });
+        }
+
+        document.addEventListener('mousemove', (e) => {
+            if (isDragging && dragTarget) {
+                dragTarget.style.left = e.clientX - dragOffset.x + 'px';
+                dragTarget.style.top = e.clientY - dragOffset.y + 'px';
+                dragTarget.style.transform = 'none';
+            }
+        });
+
+        document.addEventListener('mouseup', () => {
+            isDragging = false;
+            dragTarget = null;
+        });
+
+        makeDraggable(document.getElementById('controlPanel'));
+        makeDraggable(document.getElementById('stepPanel'));
+
+        // 步骤学习
+        const stepContents = {
+            1: "第一步：认识电路组成\n\n这个电路由四个主要部分组成：\n1. 电源（电池）：提供6V电压\n2. 滑动变阻器：阻值可在0-100Ω间调节\n3. 小灯泡：额定电阻100Ω\n4. 导线：连接各元件形成闭合回路",
+            2: "第二步：理解欧姆定律\n\n欧姆定律公式：I = V/R\n其中：\n- I：电流（安培A）\n- V：电压（伏特V）\n- R：电阻（欧姆Ω）\n\n在本电路中，总电阻 R_total = 100Ω（灯泡）+ 变阻器阻值",
+            3: "第三步：观察滑动变阻器作用\n\n滑动变阻器通过改变接入电路的电阻丝长度来改变阻值：\n- 阻值增大 → 电流减小 → 灯泡变暗\n- 阻值减小 → 电流增大 → 灯泡变亮\n\n移动滑片即可实时观察效果",
+            4: "第四步：分析小灯泡亮度变化\n\n灯泡亮度取决于实际功率：P = I²R\n- 功率越大，灯泡越亮\n- 电流I随变阻器阻值变化而变化\n- 注意：灯泡电阻会随温度变化，这里简化为固定值",
+            5: "第五步：总结规律\n\n1. 变阻器阻值与电流成反比\n2. 灯泡亮度与电流平方成正比\n3. 通过调节变阻器可以控制电路中的电流大小\n4. 这是电学实验中常用的调节方法"
+        };
+
+        document.querySelectorAll('.step-item').forEach(item => {
+            item.addEventListener('click', () => {
+                const step = item.dataset.step;
+                showTypewriter(stepContents[step]);
+                document.getElementById('stepPanel').style.display = 'none';
+            });
+        });
+
+        // 打字机效果
+        function showTypewriter(text) {
+            const typewriter = document.getElementById('typewriter');
+            const textElement = document.getElementById('typewriter-text');
+            typewriter.style.display = 'block';
+            textElement.textContent = '';
+
+            let index = 0;
+            const timer = setInterval(() => {
+                if (index < text.length) {
+                    textElement.textContent += text[index];
+                    index++;
+                } else {
+                    clearInterval(timer);
+                    setTimeout(() => {
+                        typewriter.style.display = 'none';
+                    }, 5000);
+                }
+            }, 30);
+        }
+
+        // 控制函数
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen();
+            } else {
+                document.exitFullscreen();
+            }
+        }
+
+        function togglePause() {
+            isPaused = !isPaused;
+            if (!isPaused) draw();
+        }
+
+        function resetCircuit() {
+            resistorValue = 50;
+            voltageValue = 6;
+            document.getElementById('resistorSlider').value = 50;
+            document.getElementById('voltageSlider').value = 6;
+            document.getElementById('resistorValue').textContent = '50 Ω';
+            document.getElementById('voltageValue').textContent = '6 V';
+            isPaused = false;
+            draw();
+        }
+
+        function toggleControlPanel() {
+            const panel = document.getElementById('controlPanel');
+            panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+            document.getElementById('stepPanel').style.display = 'none';
+        }
+
+        function toggleStepPanel() {
+            const panel = document.getElementById('stepPanel');
+            panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+            document.getElementById('controlPanel').style.display = 'none';
+        }
+
+        // 显示信息面板
+        document.getElementById('infoPanel').style.display = 'block';
+
+        // 开始动画
+        draw();
+    </script>
+</body>
+
+</html>
